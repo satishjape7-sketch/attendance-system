@@ -19,19 +19,27 @@ class AppController extends ChangeNotifier {
       await api.restore();
       if (api.hasToken) {
         final result = await call('/auth/me');
-        user = AppUser.fromJson(Map<String, dynamic>.from(result['data'] as Map));
+        user =
+            AppUser.fromJson(Map<String, dynamic>.from(result['data'] as Map));
       }
     } catch (error) {
       if (error is! ApiException || !error.unauthorized) {
-        startupError = 'Unable to restore your session. Check your connection and retry.';
+        startupError =
+            'Unable to restore your session. Check your connection and retry.';
       }
-    } finally { initializing = false; notifyListeners(); }
+    } finally {
+      initializing = false;
+      notifyListeners();
+    }
   }
 
-  Future<Map<String, dynamic>> call(String path, {String method = 'GET',
-    Map<String, dynamic>? data, Map<String, dynamic>? query}) async {
-    try { return await api.request(path, method: method, data: data, query: query); }
-    on ApiException catch (error) {
+  Future<Map<String, dynamic>> call(String path,
+      {String method = 'GET',
+      Map<String, dynamic>? data,
+      Map<String, dynamic>? query}) async {
+    try {
+      return await api.request(path, method: method, data: data, query: query);
+    } on ApiException catch (error) {
       if (error.unauthorized && api.hasToken) {
         user = null;
         await api.clearToken();
@@ -42,8 +50,8 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> login(String email, String password) async {
-    final result = await call('/auth/login', method: 'POST',
-      data: {'email': email.trim(), 'password': password});
+    final result = await call('/auth/login',
+        method: 'POST', data: {'email': email.trim(), 'password': password});
     final data = Map<String, dynamic>.from(result['data'] as Map);
     await api.saveToken(data['token'] as String);
     user = AppUser.fromJson(Map<String, dynamic>.from(data['user'] as Map));
@@ -58,24 +66,34 @@ class AppController extends ChangeNotifier {
   }
 
   Future<void> changePassword(String current, String next) async {
-    await call('/auth/password', method: 'POST',
-      data: {'currentPassword': current, 'newPassword': next});
+    await call('/auth/password',
+        method: 'POST',
+        data: {'currentPassword': current, 'newPassword': next});
     await api.clearToken();
     user = null;
     notifyListeners();
   }
 
-  Future<({AttendanceRecord? record, DateTime date, AttendanceStatus? status})> today() async {
+  Future<TodayAttendance> today() async {
     final result = await call('/attendance/today');
     final status = result['status'] as String?;
-    return (
-      record: result['data'] == null ? null :
-        AttendanceRecord.fromJson(Map<String, dynamic>.from(result['data'] as Map)),
+    final policy = result['policy'] as Map?;
+    return TodayAttendance(
+      record: result['data'] == null
+          ? null
+          : AttendanceRecord.fromJson(
+              Map<String, dynamic>.from(result['data'] as Map)),
       date: DateTime.parse(result['today'] as String),
       status: status == null ? null : AttendanceStatus.parse(status),
+      fullMinutes: policy?['fullDayMinutes'] as int? ?? 480,
+      halfMinutes: policy?['halfDayMinutes'] as int? ?? 240,
+      timezone: result['timezone'] as String? ?? 'Asia/Kolkata',
+      serverTime: DateTime.tryParse(result['serverTime'] as String? ?? ''),
     );
   }
+
   Future<void> markAttendance(bool checkout) async {
-    await call('/attendance/${checkout ? 'check-out' : 'check-in'}', method: 'POST');
+    await call('/attendance/${checkout ? 'check-out' : 'check-in'}',
+        method: 'POST');
   }
 }

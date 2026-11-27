@@ -5,8 +5,33 @@ import 'package:attendance_app/app/attendance_app.dart';
 import 'package:attendance_app/core/api_client.dart';
 import 'package:attendance_app/features/attendance/attendance_record.dart';
 import 'package:attendance_app/features/attendance/attendance_dashboard.dart';
+import 'package:attendance_app/features/auth/user.dart';
 
 void main() {
+  for (final role in ['employee', 'admin']) {
+    testWidgets('$role can open Leave from the mobile footer', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(320, 720));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final controller = _AttendanceFixture()
+        ..initializing = false
+        ..user = AppUser(
+            id: role, name: 'Asha', email: 'asha@example.com', role: role);
+      await tester.pumpWidget(AttendanceApp(controller: controller));
+      await tester.pumpAndSettle();
+
+      final footer = find.byType(NavigationBar);
+      final leave = find.descendant(of: footer, matching: find.text('Leave'));
+      expect(leave.hitTestable(), findsOneWidget);
+      await tester.tap(leave);
+      await tester.pumpAndSettle();
+
+      expect(
+          find.text(role == 'admin' ? 'Leave requests' : 'My leave requests'),
+          findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('login validates empty form without sending a request',
       (tester) async {
     final controller = AppController(ApiClient())..initializing = false;
@@ -37,11 +62,17 @@ void main() {
     )));
     await tester.pumpAndSettle();
     expect(find.text('My attendance'), findsOneWidget);
-    await tester.ensureVisible(find.byTooltip('16 · Half Day'));
+    await tester.scrollUntilVisible(find.byTooltip('16 · Half Day'), 180,
+        scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('16 · Half Day'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('4h 0m'), 180);
-    expect(find.text('4h 0m'), findsOneWidget);
+    final workingTime = find.descendant(
+        of: find.byKey(const ValueKey('calendar-Working time')),
+        matching: find.text('4h 0m'));
+    await tester.scrollUntilVisible(workingTime, 180);
+    await tester.pumpAndSettle();
+    expect(workingTime, findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -56,7 +87,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Team attendance'), findsOneWidget);
     expect(find.text('1 of 1 users'), findsOneWidget);
-    await tester.ensureVisible(find.byTooltip('Attendance actions for Asha'));
+    await tester.scrollUntilVisible(
+        find.byTooltip('Attendance actions for Asha'), 180,
+        scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Attendance actions for Asha'));
     await tester.pumpAndSettle();
     expect(find.text('View monthly calendar'), findsOneWidget);
@@ -79,18 +113,26 @@ class _AttendanceFixture extends AppController {
         'month': '2026-11',
         'today': '2026-11-18',
         'date': '2026-11-18',
-        'data': [
-          {
-            'user_id': 'employee',
-            'name': 'Asha',
-            'email': 'asha@example.com',
-            'role': 'employee',
-            'work_date':
-                path.endsWith('team-day') ? '2026-11-18' : '2026-11-16',
-            'status': path.endsWith('team-day') ? 'pending' : 'half_day',
-            if (path.endsWith('calendar')) 'check_in': '2026-11-16T09:00:00Z',
-            if (path.endsWith('calendar')) 'check_out': '2026-11-16T13:00:00Z',
-          },
-        ],
+        'data': path == '/attendance/today'
+            ? null
+            : path == '/leave'
+                ? []
+                : [
+                    {
+                      'user_id': 'employee',
+                      'name': 'Asha',
+                      'email': 'asha@example.com',
+                      'role': 'employee',
+                      'work_date': path.endsWith('team-day')
+                          ? '2026-11-18'
+                          : '2026-11-16',
+                      'status':
+                          path.endsWith('team-day') ? 'pending' : 'half_day',
+                      if (path.endsWith('calendar'))
+                        'check_in': '2026-11-16T09:00:00Z',
+                      if (path.endsWith('calendar'))
+                        'check_out': '2026-11-16T13:00:00Z',
+                    },
+                  ],
       };
 }

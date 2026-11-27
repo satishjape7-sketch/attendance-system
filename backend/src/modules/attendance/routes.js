@@ -14,7 +14,8 @@ attendanceRoutes.get('/today',async(req,res)=>{
   pool.query('SELECT * FROM attendance WHERE user_id=$1 AND (work_date=$2::date OR check_out IS NULL) ORDER BY check_in DESC LIMIT 1',[req.user.id,today]),
   dailyRows(today,today,req.user.id,today)
  ]);
- res.json({data:rows[0]??null,timezone:env.BUSINESS_TIMEZONE,today,status:day?.status??null});
+ res.json({data:rows[0]??null,timezone:env.BUSINESS_TIMEZONE,today,status:day?.status??null,
+  serverTime:new Date().toISOString(),policy:{fullDayMinutes:env.ATTENDANCE_FULL_MINUTES,halfDayMinutes:env.ATTENDANCE_HALF_MINUTES}});
 });
 attendanceRoutes.post('/check-in',async(req,res)=>{
  const {rows}=await pool.query('INSERT INTO attendance(user_id,work_date) VALUES($1,(now() AT TIME ZONE $2)::date) RETURNING *',[req.user.id,env.BUSINESS_TIMEZONE]);

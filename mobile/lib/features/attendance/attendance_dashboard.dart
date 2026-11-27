@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../../app/app_controller.dart';
 import '../../core/api_client.dart';
 import '../../shared/widgets.dart';
+import '../../shared/workspace_widgets.dart';
 import 'attendance_status.dart';
 
 final _dateFormat = DateFormat('yyyy-MM-dd');
@@ -125,7 +126,7 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                  padding: const EdgeInsets.all(20),
                   sliver: SliverList(
                       delegate: SliverChildListDelegate([
                     _hero(period, today, loading),
@@ -133,6 +134,10 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
                     const SizedBox(height: 14),
                     _summary(days),
                     const SizedBox(height: 18),
+                    if (widget.team) ...[
+                      _distribution(days),
+                      const SizedBox(height: 18)
+                    ],
                     if (widget.team)
                       ..._teamContent(days)
                     else
@@ -145,95 +150,201 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
         },
       );
 
-  Widget _hero(DateTime period, DateTime today, bool loading) => Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(22),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(colors: [_ink, Color(0xFF266957)]),
-          borderRadius: BorderRadius.circular(24),
-        ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(
-              widget.team
-                  ? Icons.groups_outlined
-                  : Icons.calendar_month_outlined,
-              color: const Color(0xFFBCE7D2),
-              size: 29),
-          const SizedBox(height: 12),
-          Text(
-              widget.team
-                  ? 'Team attendance'
-                  : widget.person?.name ?? 'My attendance',
-              style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 27,
-                  fontWeight: FontWeight.w800)),
-          const SizedBox(height: 4),
-          Text(
-              widget.team
-                  ? DateFormat.yMMMMEEEEd().format(period)
-                  : DateFormat.yMMMM().format(period),
-              style: const TextStyle(color: Color(0xFFD5EDE3), fontSize: 15)),
-          if (widget.team) ...[
-            const SizedBox(height: 14),
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              FilledButton.tonalIcon(
-                onPressed: loading ? null : () => _pickDay(period, today),
-                icon: const Icon(Icons.date_range_outlined),
-                label: const Text('Choose date'),
-              ),
-              if (period != today)
-                TextButton(
-                  onPressed: loading ? null : () => _changePeriod(null),
-                  style: TextButton.styleFrom(foregroundColor: Colors.white),
-                  child: const Text('Back to today'),
-                ),
-            ]),
-          ],
-        ]),
-      );
+  Widget _hero(DateTime period, DateTime today, bool loading) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        WorkspaceHeading(
+            eyebrow: widget.team
+                ? 'Administration / Reports'
+                : 'Attendance / Calendar',
+            title: widget.team
+                ? 'Team attendance'
+                : widget.person?.name ?? 'My attendance',
+            subtitle: widget.team
+                ? 'A clear view of your team’s workday. Review punches, hours and exceptions.'
+                : 'Your month at a glance. Select any recorded day to see the full details.',
+            action: IconButton(
+                tooltip: 'Refresh attendance',
+                onPressed: loading ? null : () => setState(_load),
+                icon: const Icon(Icons.refresh, color: _ink))),
+        const SizedBox(height: 22),
+        Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+                gradient:
+                    const LinearGradient(colors: [_ink, Color(0xFF2D6B53)]),
+                borderRadius: BorderRadius.circular(20)),
+            child: LayoutBuilder(builder: (context, constraints) {
+              final identity = Row(children: [
+                Container(
+                    padding: const EdgeInsets.all(11),
+                    decoration: BoxDecoration(
+                        color: Colors.white.withAlpha(22),
+                        borderRadius: BorderRadius.circular(13)),
+                    child: Icon(
+                        widget.team
+                            ? Icons.analytics_outlined
+                            : Icons.calendar_month_outlined,
+                        color: const Color(0xFFCDE8D6),
+                        size: 25)),
+                const SizedBox(width: 14),
+                Expanded(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                      Text(
+                          widget.team
+                              ? 'DAILY ATTENDANCE REPORT'
+                              : 'MONTHLY ATTENDANCE',
+                          style: const TextStyle(
+                              color: Color(0xFFB4D6C2),
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 1.3)),
+                      const SizedBox(height: 7),
+                      Text(
+                          widget.team
+                              ? DateFormat('EEE, d MMM yyyy').format(period)
+                              : DateFormat.yMMMM().format(period),
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 21,
+                              fontWeight: FontWeight.w700)),
+                    ])),
+              ]);
+              final controls = Wrap(spacing: 8, runSpacing: 8, children: [
+                if (widget.team)
+                  FilledButton.tonalIcon(
+                      onPressed: loading ? null : () => _pickDay(period, today),
+                      icon: const Icon(Icons.date_range_outlined, size: 18),
+                      label: const Text('Choose date')),
+                if (widget.team && period != today)
+                  TextButton(
+                      onPressed: loading ? null : () => _changePeriod(null),
+                      style:
+                          TextButton.styleFrom(foregroundColor: Colors.white),
+                      child: const Text('Today')),
+                if (!widget.team)
+                  const Text('Every workday, accounted for.',
+                      style: TextStyle(color: Color(0xFFD0E5D8), fontSize: 12)),
+              ]);
+              if (constraints.maxWidth < 650)
+                return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [identity, const SizedBox(height: 16), controls]);
+              return Row(children: [
+                Expanded(child: identity),
+                const SizedBox(width: 18),
+                controls
+              ]);
+            })),
+        const SizedBox(height: 6),
+      ]);
 
   Widget _summary(List<AttendanceDay> days) {
     final counts = <AttendanceStatus, int>{};
+    var minutes = 0;
     for (final day in days) {
       counts.update(day.status, (count) => count + 1, ifAbsent: () => 1);
+      if (day.checkIn != null && day.checkOut != null)
+        minutes += day.checkOut!.difference(day.checkIn!).inMinutes;
     }
-    final statuses = [
-      AttendanceStatus.present,
-      AttendanceStatus.halfDay,
-      AttendanceStatus.absent,
-      if (widget.team) AttendanceStatus.checkedIn,
-      if (widget.team) AttendanceStatus.pending,
+    final metrics =
+        <({String label, String value, IconData icon, Color color})>[
+      if (widget.team)
+        (
+          label: 'All users',
+          value: '${days.length}',
+          icon: Icons.people_outline,
+          color: _ink
+        ),
+      for (final status in [
+        AttendanceStatus.present,
+        AttendanceStatus.halfDay,
+        AttendanceStatus.absent,
+        if (widget.team) AttendanceStatus.checkedIn,
+        if (widget.team) AttendanceStatus.pending
+      ])
+        (
+          label: status.label,
+          value: '${counts[status] ?? 0}',
+          icon: status.icon,
+          color: status.color
+        ),
+      if (!widget.team)
+        (
+          label: 'Worked hours',
+          value: '${minutes ~/ 60}h ${minutes % 60}m',
+          icon: Icons.schedule,
+          color: const Color(0xFF365D96)
+        ),
     ];
     return LayoutBuilder(builder: (context, constraints) {
-      final columns = constraints.maxWidth >= 760 ? (widget.team ? 6 : 3) : 2;
-      final width = (constraints.maxWidth - (columns - 1) * 8) / columns;
-      return Wrap(spacing: 8, runSpacing: 8, children: [
-        if (widget.team)
-          _metric(width, 'All users', days.length, Icons.people_outline, _ink),
-        for (final status in statuses)
-          _metric(width, status.label, counts[status] ?? 0, status.icon,
-              status.color),
+      final columns = constraints.maxWidth >= 900
+          ? metrics.length
+          : constraints.maxWidth >= 540
+              ? 3
+              : 2;
+      final width = (constraints.maxWidth - (columns - 1) * 12) / columns;
+      return Wrap(spacing: 12, runSpacing: 12, children: [
+        for (final metric in metrics)
+          SizedBox(
+              width: width,
+              child: WorkspaceMetric(
+                  label: metric.label,
+                  value: metric.value,
+                  icon: metric.icon,
+                  color: metric.color)),
       ]);
     });
   }
 
-  Widget _metric(
-          double width, String label, int count, IconData icon, Color color) =>
-      SizedBox(
-          width: width,
-          child: _Panel(
-              child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(icon, size: 20, color: color),
-              const SizedBox(height: 8),
-              Text('$count',
-                  style: TextStyle(
-                      fontSize: 25, color: color, fontWeight: FontWeight.w800)),
-              Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
-            ],
-          )));
+  Widget _distribution(List<AttendanceDay> days) {
+    final counts = <AttendanceStatus, int>{};
+    for (final day in days) {
+      counts.update(day.status, (value) => value + 1, ifAbsent: () => 1);
+    }
+    return _Panel(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('Attendance overview',
+          style: TextStyle(
+              color: _ink, fontWeight: FontWeight.w700, fontSize: 15)),
+      const SizedBox(height: 5),
+      const Text('Status distribution for the selected day',
+          style: TextStyle(color: workspaceMuted, fontSize: 12)),
+      const SizedBox(height: 18),
+      if (days.isEmpty)
+        const Text('No attendance data for this date.',
+            style: TextStyle(color: workspaceMuted))
+      else ...[
+        ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: SizedBox(
+                height: 12,
+                child: Row(children: [
+                  for (final entry in counts.entries)
+                    Expanded(
+                        flex: entry.value,
+                        child: ColoredBox(
+                            color: entry.key.color,
+                            child: const SizedBox.expand())),
+                ]))),
+        const SizedBox(height: 14),
+        Wrap(spacing: 18, runSpacing: 10, children: [
+          for (final entry in counts.entries)
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              Container(
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                      color: entry.key.color, shape: BoxShape.circle)),
+              const SizedBox(width: 6),
+              Text('${entry.key.label}  ${entry.value}',
+                  style: const TextStyle(color: workspaceMuted, fontSize: 11)),
+            ]),
+        ]),
+      ],
+    ]));
+  }
 
   List<Widget> _teamContent(List<AttendanceDay> days) {
     final query = _search.trim().toLowerCase();
@@ -244,102 +355,188 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
                 day.email.toLowerCase().contains(query)))
         .toList();
     return [
-      Text('Daily roster', style: Theme.of(context).textTheme.titleLarge),
-      const SizedBox(height: 10),
-      TextField(
-        onChanged: (value) => setState(() => _search = value),
-        decoration: const InputDecoration(
-          labelText: 'Search name or email',
-          prefixIcon: Icon(Icons.search),
-          filled: true,
-          fillColor: Colors.white,
-        ),
-      ),
-      const SizedBox(height: 8),
-      DropdownButtonFormField<String>(
-        initialValue: _filter?.code ?? '',
-        isExpanded: true,
-        decoration: const InputDecoration(
-            labelText: 'Status', filled: true, fillColor: Colors.white),
-        items: [
-          const DropdownMenuItem(value: '', child: Text('All statuses')),
-          for (final status in AttendanceStatus.values)
-            DropdownMenuItem(value: status.code, child: Text(status.label)),
-        ],
-        onChanged: (value) => setState(() => _filter =
-            value == null || value.isEmpty
-                ? null
-                : AttendanceStatus.parse(value)),
-      ),
-      const SizedBox(height: 12),
-      Text('${filtered.length} of ${days.length} users'),
-      const SizedBox(height: 8),
+      _Panel(
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Expanded(
+              child: Text('Daily roster',
+                  style: TextStyle(
+                      color: _ink, fontSize: 18, fontWeight: FontWeight.w700))),
+          WorkspaceTag('${filtered.length} of ${days.length} users'),
+        ]),
+        const SizedBox(height: 6),
+        const Text(
+            'Review each employee’s attendance and open their monthly calendar.',
+            style: TextStyle(color: workspaceMuted, fontSize: 12, height: 1.5)),
+        const SizedBox(height: 20),
+        LayoutBuilder(builder: (context, constraints) {
+          final search = TextField(
+              onChanged: (value) => setState(() => _search = value),
+              decoration: const InputDecoration(
+                  labelText: 'Search name or email',
+                  prefixIcon: Icon(Icons.search, size: 20)));
+          final status = DropdownButtonFormField<String>(
+              initialValue: _filter?.code ?? '',
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Attendance status'),
+              items: [
+                const DropdownMenuItem(value: '', child: Text('All statuses')),
+                for (final status in AttendanceStatus.values)
+                  DropdownMenuItem(
+                      value: status.code, child: Text(status.label))
+              ],
+              onChanged: (value) => setState(() => _filter =
+                  value == null || value.isEmpty
+                      ? null
+                      : AttendanceStatus.parse(value)));
+          if (constraints.maxWidth < 560)
+            return Column(
+                children: [search, const SizedBox(height: 14), status]);
+          return Row(children: [
+            Expanded(flex: 2, child: search),
+            const SizedBox(width: 16),
+            Expanded(child: status)
+          ]);
+        }),
+      ])),
+      const SizedBox(height: 16),
       if (filtered.isEmpty)
-        const _Panel(child: Text('No users match this date and filter.')),
-      for (final day in filtered)
-        Padding(
-            padding: const EdgeInsets.only(bottom: 8), child: _rosterRow(day)),
+        const _Panel(
+            child: WorkspaceEmpty(
+                icon: Icons.manage_search,
+                title: 'No matching attendance',
+                message: 'Try a different name, status or report date.')),
+      if (filtered.isNotEmpty)
+        LayoutBuilder(builder: (context, constraints) {
+          final wide = constraints.maxWidth >= 820;
+          if (!wide)
+            return Column(children: [
+              for (final day in filtered)
+                Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _Panel(child: _rosterRow(day, false))),
+            ]);
+          return _Panel(
+              child: Column(children: [
+            Container(
+                padding:
+                    const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+                decoration: BoxDecoration(
+                    color: const Color(0xFFF4F7F4),
+                    borderRadius: BorderRadius.circular(10)),
+                child: const Row(children: [
+                  Expanded(
+                      flex: 4, child: Text('EMPLOYEE', style: _tableLabel)),
+                  Expanded(flex: 3, child: Text('STATUS', style: _tableLabel)),
+                  Expanded(
+                      flex: 2, child: Text('PUNCH IN', style: _tableLabel)),
+                  Expanded(
+                      flex: 2, child: Text('PUNCH OUT', style: _tableLabel)),
+                  Expanded(flex: 2, child: Text('HOURS', style: _tableLabel)),
+                  SizedBox(width: 38),
+                ])),
+            for (var i = 0; i < filtered.length; i++) ...[
+              Padding(
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 18, horizontal: 10),
+                  child: _rosterRow(filtered[i], true)),
+              if (i < filtered.length - 1) const Divider(height: 1),
+            ],
+          ]));
+        }),
+      const SizedBox(height: 10),
+      const Text(
+          'Punch times use your device timezone. Attendance dates follow your organization’s timezone.',
+          style: TextStyle(color: workspaceMuted, fontSize: 11, height: 1.6)),
     ];
   }
 
-  Widget _rosterRow(AttendanceDay day) => _Panel(
-        child: LayoutBuilder(builder: (context, constraints) {
-          final wide = constraints.maxWidth >= 680;
-          final identity = Row(children: [
-            CircleAvatar(
-              backgroundColor: const Color(0xFFE4F0E9),
-              foregroundColor: _ink,
-              child: Text(day.name.characters.first.toUpperCase()),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-                child: InkWell(
-                    onTap: () => _openPerson(day),
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(day.name,
-                              style: const TextStyle(
-                                  fontSize: 16, fontWeight: FontWeight.w800)),
-                          Text(day.email,
-                              maxLines: 1, overflow: TextOverflow.ellipsis),
-                        ]))),
-          ]);
-          final actions = PopupMenuButton<String>(
-            tooltip: 'Attendance actions for ${day.name}',
-            onSelected: (action) =>
-                action == 'calendar' ? _openPerson(day) : _correct(day),
-            itemBuilder: (_) => const [
+  static const _tableLabel = TextStyle(
+      color: workspaceMuted,
+      fontSize: 9,
+      fontWeight: FontWeight.w700,
+      letterSpacing: 0.7);
+
+  Widget _rosterRow(AttendanceDay day, bool wide) {
+    final identity = Row(children: [
+      CircleAvatar(
+          radius: 20,
+          backgroundColor: const Color(0xFFE8F0E9),
+          foregroundColor: _ink,
+          child: Text(nameInitials(day.name),
+              style:
+                  const TextStyle(fontSize: 12, fontWeight: FontWeight.w700))),
+      const SizedBox(width: 11),
+      Expanded(
+          child: InkWell(
+              onTap: () => _openPerson(day),
+              borderRadius: BorderRadius.circular(8),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(day.name,
+                        style: const TextStyle(
+                            color: _ink,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 4),
+                    Text(day.email,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            color: workspaceMuted, fontSize: 11)),
+                  ]))),
+    ]);
+    final actions = PopupMenuButton<String>(
+        tooltip: 'Attendance actions for ${day.name}',
+        onSelected: (action) =>
+            action == 'calendar' ? _openPerson(day) : _correct(day),
+        itemBuilder: (_) => const [
               PopupMenuItem(
                   value: 'calendar', child: Text('View monthly calendar')),
               PopupMenuItem(value: 'correct', child: Text('Correct status')),
-            ],
-          );
-          if (wide) {
-            return Row(children: [
-              Expanded(flex: 4, child: identity),
-              const SizedBox(width: 12),
-              Expanded(
-                  flex: 3,
-                  child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: StatusChip(day.status))),
-              const SizedBox(width: 12),
-              Expanded(flex: 4, child: _Times(day)),
-              actions,
             ]);
-          }
-          return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(children: [Expanded(child: identity), actions]),
-                const SizedBox(height: 8),
-                StatusChip(day.status),
-                const SizedBox(height: 12),
-                _Times(day),
-              ]);
-        }),
-      );
+    if (wide)
+      return Row(children: [
+        Expanded(
+            flex: 4,
+            child: Padding(
+                padding: const EdgeInsets.only(right: 12), child: identity)),
+        Expanded(
+            flex: 3,
+            child: Align(
+                alignment: Alignment.centerLeft,
+                child: StatusChip(day.status))),
+        Expanded(
+            flex: 2,
+            child: Text(day.inTime,
+                style: const TextStyle(color: _ink, fontSize: 12))),
+        Expanded(
+            flex: 2,
+            child: Text(day.outTime,
+                style: const TextStyle(color: _ink, fontSize: 12))),
+        Expanded(
+            flex: 2,
+            child: Text(day.duration,
+                style: const TextStyle(
+                    color: _ink, fontSize: 12, fontWeight: FontWeight.w700))),
+        SizedBox(width: 38, child: actions),
+      ]);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [Expanded(child: identity), actions]),
+      const SizedBox(height: 16),
+      StatusChip(day.status),
+      const SizedBox(height: 16),
+      Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+              color: const Color(0xFFF6F8F5),
+              borderRadius: BorderRadius.circular(12)),
+          child: _Times(day)),
+    ]);
+  }
 
   List<Widget> _calendar(
       DateTime month, DateTime today, List<AttendanceDay> days) {
@@ -348,133 +545,290 @@ class _AttendanceDashboardState extends State<AttendanceDashboard> {
             _selectedDay!.year == month.year &&
             _selectedDay!.month == month.month
         ? byDay[_selectedDay!.day]
-        : month.year == today.year && month.month == today.month
+        : month.year == today.year &&
+                month.month == today.month &&
+                byDay[today.day] != null
             ? byDay[today.day]
-            : null;
+            : days.isNotEmpty
+                ? days.last
+                : null;
     final firstColumn = month.weekday - 1;
     final lastDay = DateTime(month.year, month.month + 1, 0).day;
     final weeks = (firstColumn + lastDay + 6) ~/ 7;
-    const weekdays = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-    return [
-      _Panel(
-          child: Column(children: [
-        Row(children: [
-          IconButton(
+    final grid = _Panel(
+        child: Column(children: [
+      Row(children: [
+        IconButton(
             tooltip: 'Previous month',
             onPressed: month.year == 1 && month.month == 1
                 ? null
                 : () => _changePeriod(DateTime(month.year, month.month - 1)),
-            icon: const Icon(Icons.chevron_left),
-          ),
-          Expanded(
-              child: Text(DateFormat.yMMMM().format(month),
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.titleMedium)),
-          IconButton(
+            icon: const Icon(Icons.chevron_left)),
+        Expanded(
+            child: Text(DateFormat.yMMMM().format(month),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                    color: _ink, fontSize: 18, fontWeight: FontWeight.w700))),
+        IconButton(
             tooltip: 'Next month',
             onPressed: DateTime(month.year, month.month + 1).isAfter(today)
                 ? null
                 : () => _changePeriod(DateTime(month.year, month.month + 1)),
-            icon: const Icon(Icons.chevron_right),
-          ),
-        ]),
-        const SizedBox(height: 8),
-        Row(children: [
-          for (final weekday in weekdays)
-            Expanded(
-                child: Center(
-                    child: Text(weekday,
-                        style: const TextStyle(
-                            color: Color(0xFF526075),
-                            fontWeight: FontWeight.w700)))),
-        ]),
-        const SizedBox(height: 6),
-        for (var week = 0; week < weeks; week++)
-          Row(children: [
-            for (var column = 0; column < 7; column++)
-              Expanded(
-                  child: _calendarCell(
-                week * 7 + column - firstColumn + 1,
-                lastDay,
-                byDay,
-                selected,
-              )),
-          ]),
-      ])),
-      const SizedBox(height: 12),
-      Wrap(spacing: 6, runSpacing: 6, children: [
-        for (final status in AttendanceStatus.values)
-          if (days.any((day) => day.status == status)) StatusChip(status),
+            icon: const Icon(Icons.chevron_right)),
       ]),
-      const SizedBox(height: 12),
-      if (selected == null)
-        _Panel(
-            child: Text(days.isEmpty
-                ? 'No attendance days in this month.'
-                : 'Select a date to see its attendance.'))
-      else
-        _Panel(
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(DateFormat.yMMMMEEEEd().format(selected.date),
-              style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          StatusChip(selected.status),
-          const SizedBox(height: 12),
-          _Times(selected),
-          if (selected.correctionReason != null &&
-              widget.controller.user?.isAdmin == true) ...[
-            const SizedBox(height: 8),
-            Text('Correction reason · ${selected.correctionReason}'),
-          ],
-          if (widget.person != null)
-            TextButton.icon(
-                onPressed: () => _correct(selected),
-                icon: const Icon(Icons.edit_outlined),
-                label: const Text('Correct status')),
-        ])),
+      const SizedBox(height: 6),
+      TextButton.icon(
+          onPressed: () => _changePeriod(null),
+          icon: const Icon(Icons.today, size: 16),
+          label: const Text('Current month')),
+      const SizedBox(height: 18),
+      Row(children: [
+        for (final weekday in ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])
+          Expanded(
+              child: Center(
+                  child: Text(weekday,
+                      style: TextStyle(
+                          color: workspaceMuted,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700)))),
+      ]),
+      const SizedBox(height: 10),
+      for (var week = 0; week < weeks; week++)
+        Row(children: [
+          for (var column = 0; column < 7; column++)
+            Expanded(
+                child: _calendarCell(week * 7 + column - firstColumn + 1,
+                    lastDay, byDay, selected, month, today)),
+        ]),
+      const SizedBox(height: 16),
+      const Row(children: [
+        Icon(Icons.touch_app_outlined, size: 15, color: workspaceMuted),
+        SizedBox(width: 7),
+        Expanded(
+            child: Text('Select a colored date to view its attendance.',
+                style: TextStyle(color: workspaceMuted, fontSize: 11)))
+      ]),
+    ]));
+    final detail = Column(children: [
+      _Panel(
+          child: selected == null
+              ? const WorkspaceEmpty(
+                  icon: Icons.event_note_outlined,
+                  title: 'No attendance to display',
+                  message:
+                      'Recorded attendance days will appear in your calendar.')
+              : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('DAY DETAILS',
+                      style: TextStyle(
+                          color: workspaceMuted,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.3)),
+                  const SizedBox(height: 16),
+                  Row(children: [
+                    Container(
+                        padding: const EdgeInsets.symmetric(
+                            vertical: 10, horizontal: 15),
+                        decoration: BoxDecoration(
+                            color: selected.status.background,
+                            borderRadius: BorderRadius.circular(13)),
+                        child: Text(DateFormat('dd').format(selected.date),
+                            style: TextStyle(
+                                color: selected.status.color,
+                                fontSize: 28,
+                                fontWeight: FontWeight.w800))),
+                    const SizedBox(width: 13),
+                    Expanded(
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                          Text(DateFormat('EEEE').format(selected.date),
+                              style: const TextStyle(
+                                  color: _ink,
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w700)),
+                          const SizedBox(height: 4),
+                          Text(DateFormat('d MMMM yyyy').format(selected.date),
+                              style: const TextStyle(
+                                  color: workspaceMuted, fontSize: 12)),
+                        ])),
+                  ]),
+                  const SizedBox(height: 18),
+                  StatusChip(selected.status),
+                  const SizedBox(height: 20),
+                  const Divider(height: 1),
+                  const SizedBox(height: 20),
+                  _dayDetail(Icons.login, 'Punch in', selected.inTime),
+                  const SizedBox(height: 18),
+                  _dayDetail(Icons.logout, 'Punch out', selected.outTime),
+                  const SizedBox(height: 18),
+                  _dayDetail(Icons.schedule, 'Working time', selected.duration),
+                  if (selected.checkIn == null) ...[
+                    const SizedBox(height: 18),
+                    const Text('No punches recorded for this date.',
+                        style: TextStyle(color: workspaceMuted, fontSize: 12))
+                  ],
+                  if (selected.correctionReason != null &&
+                      widget.controller.user?.isAdmin == true) ...[
+                    const SizedBox(height: 18),
+                    Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                            color: const Color(0xFFF6F8F5),
+                            borderRadius: BorderRadius.circular(10)),
+                        child: Text(
+                            'Correction reason · ${selected.correctionReason}',
+                            style: const TextStyle(
+                                color: workspaceMuted,
+                                fontSize: 12,
+                                height: 1.5))),
+                  ],
+                  if (widget.person != null) ...[
+                    const SizedBox(height: 18),
+                    SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                            onPressed: () => _correct(selected),
+                            icon: const Icon(Icons.edit_outlined, size: 17),
+                            label: const Text('Correct status')))
+                  ],
+                ])),
+      const SizedBox(height: 16),
+      _Panel(
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Calendar key',
+            style: TextStyle(
+                color: _ink, fontWeight: FontWeight.w700, fontSize: 14)),
+        const SizedBox(height: 14),
+        Wrap(spacing: 7, runSpacing: 8, children: [
+          for (final status in AttendanceStatus.values)
+            if ([
+                  AttendanceStatus.present,
+                  AttendanceStatus.halfDay,
+                  AttendanceStatus.absent
+                ].contains(status) ||
+                days.any((day) => day.status == status))
+              StatusChip(status),
+        ]),
+        const SizedBox(height: 14),
+        const Text(
+            'Outlined date marks today. Pale dates have no recorded attendance.',
+            style: TextStyle(color: workspaceMuted, fontSize: 11, height: 1.6)),
+      ])),
+    ]);
+    return [
+      LayoutBuilder(builder: (context, constraints) {
+        if (constraints.maxWidth < 900)
+          return Column(children: [grid, const SizedBox(height: 16), detail]);
+        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(flex: 7, child: grid),
+          const SizedBox(width: 18),
+          Expanded(flex: 4, child: detail),
+        ]);
+      }),
+      const SizedBox(height: 16),
+      const Text(
+          'Worked hours include completed punches. Your calendar also reflects approved status corrections.',
+          style: TextStyle(color: workspaceMuted, fontSize: 11, height: 1.6)),
     ];
   }
 
+  Widget _dayDetail(IconData icon, String label, String value) =>
+      Row(key: ValueKey('calendar-$label'), children: [
+        Container(
+            padding: const EdgeInsets.all(9),
+            decoration: BoxDecoration(
+                color: const Color(0xFFF3F7F3),
+                borderRadius: BorderRadius.circular(10)),
+            child: Icon(icon, size: 18, color: workspaceMuted)),
+        const SizedBox(width: 12),
+        Expanded(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label,
+              style: const TextStyle(color: workspaceMuted, fontSize: 11)),
+          const SizedBox(height: 4),
+          Text(value,
+              style: const TextStyle(
+                  color: _ink, fontSize: 15, fontWeight: FontWeight.w700)),
+        ])),
+      ]);
+
   Widget _calendarCell(int number, int last, Map<int, AttendanceDay> byDay,
-      AttendanceDay? selected) {
-    if (number < 1 || number > last) return const SizedBox(height: 46);
-    final day = byDay[number];
-    final status = day?.status;
-    final active = day != null && day == selected;
-    final color = status?.color ?? const Color(0xFF59656A);
-    return Padding(
-      padding: const EdgeInsets.all(2),
-      child: Tooltip(
-        message: status == null
-            ? '$number · No attendance'
-            : '$number · ${status.label}',
-        child: Material(
-          color: active ? color : status?.background ?? const Color(0xFFF4F6F5),
-          borderRadius: BorderRadius.circular(10),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(10),
-            onTap: day == null
-                ? null
-                : () => setState(() => _selectedDay = day.date),
-            child: SizedBox(
-                height: 44,
-                child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text('$number',
-                          style: TextStyle(
-                            color: active ? Colors.white : color,
-                            fontWeight: FontWeight.w800,
-                          )),
-                      if (status != null)
-                        Icon(status.icon,
-                            size: 12, color: active ? Colors.white : color),
-                    ])),
-          ),
-        ),
-      ),
-    );
+      AttendanceDay? selected, DateTime month, DateTime today) {
+    return LayoutBuilder(builder: (context, constraints) {
+      final roomy = constraints.maxWidth >= 65;
+      final height = roomy ? 77.0 : 47.0;
+      if (number < 1 || number > last) return SizedBox(height: height + 6);
+      final day = byDay[number];
+      final status = day?.status;
+      final active = day != null && day == selected;
+      final isToday = month.year == today.year &&
+          month.month == today.month &&
+          number == today.day;
+      final color = status?.color ?? const Color(0xFFA4AEA7);
+      return Padding(
+        padding: const EdgeInsets.all(3),
+        child: Semantics(
+            selected: active,
+            button: day != null,
+            child: Tooltip(
+              message: status == null
+                  ? '$number · No attendance'
+                  : '$number · ${status.label}',
+              child: Material(
+                  color: active
+                      ? color
+                      : status?.background ?? const Color(0xFFF7F9F6),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(11),
+                      side: BorderSide(
+                          color: isToday
+                              ? _ink
+                              : active
+                                  ? color
+                                  : Colors.transparent,
+                          width: isToday ? 2 : 1)),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(11),
+                    onTap: day == null
+                        ? null
+                        : () => setState(() => _selectedDay = day.date),
+                    child: SizedBox(
+                        height: height,
+                        child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text('$number',
+                                  style: TextStyle(
+                                      color: active ? Colors.white : color,
+                                      fontSize: roomy ? 17 : 13,
+                                      fontWeight: FontWeight.w700)),
+                              if (status != null) ...[
+                                const SizedBox(height: 4),
+                                if (roomy)
+                                  Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 2),
+                                      child: Text(status.label,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                              color:
+                                                  active ? Colors.white : color,
+                                              fontSize: 8,
+                                              fontWeight: FontWeight.w600)))
+                                else
+                                  Icon(status.icon,
+                                      size: 11,
+                                      color: active ? Colors.white : color)
+                              ],
+                            ])),
+                  )),
+            )),
+      );
+    });
   }
 }
 
@@ -483,16 +837,7 @@ class _Panel extends StatelessWidget {
   const _Panel({required this.child});
 
   @override
-  Widget build(BuildContext context) => Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          border: Border.all(color: const Color(0xFFDCE6E0)),
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: child,
-      );
+  Widget build(BuildContext context) => WorkspaceCard(child: child);
 }
 
 class _Times extends StatelessWidget {

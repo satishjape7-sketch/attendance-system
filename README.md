@@ -131,5 +131,6 @@ Without `TEST_DATABASE_URL`, the PostgreSQL integration suite is explicitly skip
 - Access tokens expire after 15 minutes. Expiry requires sign-in again. Logout, password changes, resets and employee deactivation revoke existing tokens across devices.
 - Creating new administrators is supported through the protected API. The mobile creation form creates employees. Administrators cannot be deactivated using the status endpoint.
 - Password recovery is an operator command, not an email flow. See deployment notes.
-- No GPS, biometrics, offline attendance, leave approvals, multi-tenancy or push notifications.
+- Employees can submit leave requests and track decisions. Administrators approve or reject requests. Leave history includes search, status filters and review details.
+- No GPS, biometrics, offline attendance, multi-tenancy or push notifications.
 - Read [API](docs/API.md), [mobile setup](docs/MOBILE.md), and [deployment requirements](docs/DEPLOYMENT.md) before release.

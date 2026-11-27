@@ -17,10 +17,10 @@ authRoutes.post('/login',rateLimit({windowMs:900000,limit:10,standardHeaders:'dr
  const valid=await bcrypt.compare(input.password,user?.password_hash??dummyHash);
  if(!valid||!user?.active)throw new AppError(401,'INVALID_CREDENTIALS','Email or password is incorrect');
  const token=jwt.sign({version:user.token_version},env.JWT_SECRET,{algorithm:'HS256',subject:user.id,issuer:'attendance-api',audience:'attendance-app',expiresIn:'15m'});
- res.json({data:{token,user:{id:user.id,name:user.name,email:user.email,role:user.role}}});
+ res.json({data:{token,user:{id:user.id,name:user.name,email:user.email,role:user.role,active:user.active,created_at:user.created_at}}});
 });
 authRoutes.get('/me',authenticate,async(req,res)=>{
- const {rows}=await pool.query('SELECT id,name,email,role FROM users WHERE id=$1',[req.user.id]);res.json({data:rows[0]});
+ const {rows}=await pool.query('SELECT id,name,email,role,active,created_at FROM users WHERE id=$1',[req.user.id]);res.json({data:rows[0]});
 });
 authRoutes.post('/logout',authenticate,async(req,res)=>{
  await pool.query('UPDATE users SET token_version=token_version+1 WHERE id=$1',[req.user.id]);res.status(204).end();

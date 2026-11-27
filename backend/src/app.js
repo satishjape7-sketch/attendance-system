@@ -11,6 +11,7 @@ import {AppError} from './lib/errors.js';
 import {authRoutes} from './modules/auth/routes.js';
 import {attendanceRoutes} from './modules/attendance/routes.js';
 import {userRoutes} from './modules/users/routes.js';
+import {leaveRoutes} from './modules/leave/routes.js';
 export const app=express();
 app.disable('x-powered-by');
 if(env.TRUST_PROXY==='true')app.set('trust proxy',1);
@@ -18,6 +19,7 @@ app.use(pinoHttp({genReqId:()=>randomUUID(),redact:['req.headers.authorization',
 app.use(helmet());
 app.use(cors({origin:env.CORS_ORIGINS.split(',').map(s=>s.trim())}));
 app.use(express.json({limit:'16kb'}));
+app.get(['/', '/api/v1'], (_req,res)=>res.json({service:'Attend API',version:'1.0.0',api:'/api/v1',health:'/health/ready'}));
 app.get('/health/live',(_req,res)=>res.json({status:'ok'}));
 app.get('/health/ready',async(_req,res)=>{await pool.query('SELECT 1');res.json({status:'ok'});});
 app.use('/api',(_req,res,next)=>{res.setHeader('Cache-Control','no-store');next();});
@@ -25,6 +27,7 @@ app.use('/api',rateLimit({windowMs:60000,limit:120,standardHeaders:'draft-7',leg
 app.use('/api/v1/auth',authRoutes);
 app.use('/api/v1/attendance',attendanceRoutes);
 app.use('/api/v1/users',userRoutes);
+app.use('/api/v1/leave',leaveRoutes);
 app.use((_req,_res,next)=>next(new AppError(404,'NOT_FOUND','Route not found')));
 app.use((error,req,res,_next)=>{
  if(error instanceof ZodError)return res.status(400).json({error:{code:'VALIDATION_ERROR',message:'Check your input',details:error.flatten()}});

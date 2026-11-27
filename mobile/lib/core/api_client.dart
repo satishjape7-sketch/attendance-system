@@ -16,7 +16,7 @@ class ApiClient {
   ApiClient({Dio? dio, FlutterSecureStorage? storage})
       : _dio = dio ?? Dio(BaseOptions(
           baseUrl: const String.fromEnvironment('API_BASE_URL',
-            defaultValue: 'http://10.0.2.2:3000/api/v1'),
+            defaultValue: 'https://15.134.232.106/api/v1'),
           connectTimeout: const Duration(seconds: 10),
           receiveTimeout: const Duration(seconds: 15))),
         _storage = storage ?? const FlutterSecureStorage();

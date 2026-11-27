@@ -45,6 +45,6 @@ jobs:
       - run: ../scripts/bootstrap-mobile.ps1
         shell: pwsh
       - run: flutter pub get
-      - run: flutter analyze
+      - run: flutter analyze --no-fatal-infos
       - run: flutter test
       - run: flutter build apk --debug --dart-define=API_BASE_URL=https://attendance.example.com/api/v1

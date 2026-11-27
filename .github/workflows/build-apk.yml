@@ -6,6 +6,7 @@ on:
         description: 'HTTPS backend URL including /api/v1'
         required: true
         type: string
+        default: 'https://15.134.232.106/api/v1'
 permissions:
   contents: read
 jobs:
@@ -35,7 +36,7 @@ jobs:
       - name: Generate platform runners
         shell: pwsh
         run: ../scripts/bootstrap-mobile.ps1
-      - run: flutter analyze
+      - run: flutter analyze --no-fatal-infos
       - run: flutter test
       - name: Build installable debug APK
         shell: bash

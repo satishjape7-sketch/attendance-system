@@ -20,6 +20,7 @@ try {
         [void]$manifest.manifest.AppendChild($internet)
     }
     $manifest.manifest.application.SetAttribute('allowBackup', $androidNamespace, 'false')
+    $manifest.manifest.application.SetAttribute('label', $androidNamespace, 'Attend')
     $manifest.Save($manifestPath)
 
     flutter pub get

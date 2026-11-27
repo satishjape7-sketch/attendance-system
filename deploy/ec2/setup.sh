@@ -18,7 +18,7 @@ for attempt in $(seq 1 60); do
   if [ "$attempt" -eq 60 ]; then sudo docker compose logs --tail=80 api migrate; exit 1; fi
   sleep 2
 done
-sudo install -d -m 755 /var/www/letsencrypt/.well-known/acme-challenge
+sudo install -d -m 755 /var/www/letsencrypt /var/www/letsencrypt/.well-known /var/www/letsencrypt/.well-known/acme-challenge
 sudo install -m 644 deploy/nginx-http.conf /etc/nginx/sites-available/attendance-backend
 sudo ln -sfn /etc/nginx/sites-available/attendance-backend /etc/nginx/sites-enabled/attendance-backend
 sudo nginx -t
